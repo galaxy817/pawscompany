@@ -1,0 +1,146 @@
+name: Build & Package PawLink (macOS Universal + Windows Portable + Addons)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  package-addons:
+    name: Package Gemini MV3 Extension & Antigravity .vsix
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build .vsix and Browser Extension Archive
+        run: |
+          mkdir -p artifacts-out
+          cd probes/gemini-web-extension
+          zip -r ../../artifacts-out/pawlink-gemini-web-extension.zip .
+          cd ../antigravity-vsix
+          npx --yes @vscode/vsce package --allow-missing-repository -o ../../artifacts-out/pawlink-antigravity-probe-0.1.0.vsix
+
+      - name: Upload Addon Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: PawLink-Addons-VSIX-and-MV3
+          path: artifacts-out/*
+
+  build-macos-universal:
+    name: Build macOS Universal (.dmg & .app for Apple Silicon + Intel)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: desktop-pet/package-lock.json
+
+      - name: Install Rust Stable (aarch64 + x86_64 Apple Darwin)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Rust Cargo Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "./desktop-pet/src-tauri -> target"
+
+      - name: Install Frontend Dependencies
+        working-directory: desktop-pet
+        run: npm install
+
+      - name: Build Universal macOS App & DMG
+        working-directory: desktop-pet
+        env:
+          CI: true
+        run: npx tauri build --target universal-apple-darwin --bundles app,dmg
+
+      - name: Verify Ad-Hoc Signature & Collect macOS Deliverables
+        run: |
+          mkdir -p macos-dist
+          APP_PATH="desktop-pet/src-tauri/target/universal-apple-darwin/release/bundle/macos/PawLink.app"
+          codesign --force --deep --sign - "$APP_PATH"
+          cp desktop-pet/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg macos-dist/PawLink-macOS-Universal.dmg
+          cp scripts/macos-allow-unsigned.command macos-dist/
+          chmod +x macos-dist/macos-allow-unsigned.command
+
+      - name: Upload macOS Universal DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: PawLink-macOS-Universal
+          path: macos-dist/*
+
+  build-windows-portable:
+    name: Build Windows x64 Single-File Portable (.exe) & NSIS Setup
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Rust Stable (MSVC x64)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Rust Cargo Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "./desktop-pet/src-tauri -> target"
+
+      - name: Install Frontend Dependencies
+        working-directory: desktop-pet
+        run: npm install
+
+      - name: Build Tauri Release Binary & NSIS Bundle
+        working-directory: desktop-pet
+        env:
+          CI: true
+        run: npx tauri build --bundles nsis
+
+      - name: Stage Single-File Portable EXE & Installer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path windows-dist | Out-Null
+          Copy-Item "desktop-pet/src-tauri/target/release/pawlink.exe" "windows-dist/PawLink-Windows-x64-Portable.exe"
+          Copy-Item "desktop-pet/src-tauri/target/release/bundle/nsis/*-setup.exe" "windows-dist/"
+
+      - name: Upload Windows Portable EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: PawLink-Windows-x64-Portable
+          path: windows-dist/*
+
+  publish-github-release:
+    name: Publish Unified GitHub Release (on v* tags)
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [package-addons, build-macos-universal, build-windows-portable]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download All Built Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          generate_release_notes: true
