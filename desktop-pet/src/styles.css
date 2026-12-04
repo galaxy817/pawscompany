@@ -1,0 +1,330 @@
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 280px;
+  height: 300px;
+  overflow: hidden;
+  background: transparent !important;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+#pet-stage {
+  position: relative;
+  width: 280px;
+  height: 300px;
+  background: transparent;
+}
+
+#pet-canvas {
+  position: absolute;
+  inset: 0;
+  width: 280px;
+  height: 300px;
+  image-rendering: pixelated;
+  cursor: grab;
+}
+
+#pet-canvas:active {
+  cursor: grabbing;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Floating Status / Chat Bubble */
+.bubble {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 256px;
+  padding: 6px 11px;
+  border-radius: 14px;
+  background: rgba(24, 26, 32, 0.84);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #f8fafc;
+  font-size: 12px;
+  line-height: 1.35;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  pointer-events: none;
+  text-align: center;
+  z-index: 10;
+  animation: floatIn 0.22s ease-out;
+}
+
+.bubble::after {
+  content: "";
+  position: absolute;
+  bottom: -5px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-width: 5px 5px 0;
+  border-style: solid;
+  border-color: rgba(24, 26, 32, 0.84) transparent transparent;
+}
+
+.badge {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  background: rgba(99, 102, 241, 0.35);
+  color: #c7d2fe;
+}
+
+.badge.gemini {
+  background: rgba(56, 189, 248, 0.28);
+  color: #bae6fd;
+}
+
+.badge.antigravity {
+  background: rgba(251, 146, 60, 0.3);
+  color: #fed7aa;
+}
+
+.badge.chat {
+  background: rgba(244, 114, 182, 0.32);
+  color: #fbcfe8;
+}
+
+/* Quick Interaction Pills */
+.quick-menu {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: rgba(22, 24, 30, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+  z-index: 20;
+  white-space: nowrap;
+}
+
+.quick-menu button {
+  border: none;
+  background: transparent;
+  color: #f1f5f9;
+  font-size: 11px;
+  padding: 3px 6px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.quick-menu button:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* Mini Floating Input Bar */
+.mini-input {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  right: 8px;
+  padding: 7px 8px;
+  border-radius: 12px;
+  background: rgba(20, 22, 28, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  z-index: 30;
+}
+
+.input-mode-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 5px;
+}
+
+.mode-pill {
+  border: none;
+  border-radius: 999px;
+  padding: 2px 7px;
+  font-size: 10px;
+  background: rgba(255, 255, 255, 0.09);
+  color: #cbd5e1;
+  cursor: pointer;
+}
+
+.mode-pill.active {
+  background: #4f46e5;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.sticker-row {
+  margin-left: auto;
+  display: flex;
+  gap: 4px;
+}
+
+.sticker-btn {
+  cursor: pointer;
+  font-size: 13px;
+  padding: 1px 3px;
+  border-radius: 4px;
+}
+
+.sticker-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.input-entry-row {
+  display: flex;
+  gap: 5px;
+}
+
+#mini-text-input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font-size: 12px;
+  padding: 4px 8px;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+#mini-send-btn {
+  border: none;
+  border-radius: 8px;
+  background: #f97316;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+/* Settings Modal inside Pet Stage */
+.settings-panel {
+  position: absolute;
+  inset: 6px;
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(18, 20, 26, 0.96);
+  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 40;
+  overflow-y: auto;
+}
+
+.settings-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.settings-header button {
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.settings-panel label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.settings-panel input[type="text"],
+.settings-panel input[type="password"],
+.settings-panel select {
+  width: 100%;
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  font-size: 11px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+#supabase-fields,
+#custom-wss-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.inline-row {
+  display: flex;
+  gap: 5px;
+}
+
+.file-upload-row input[type="file"] {
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+.checkbox-row {
+  flex-direction: row !important;
+  align-items: center;
+  gap: 6px !important;
+}
+
+.settings-actions {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.relay-dot {
+  font-size: 10px;
+  color: #fbbf24;
+}
+
+.relay-dot.ok {
+  color: #34d399;
+}
+
+#cfg-save-btn {
+  border: none;
+  border-radius: 7px;
+  background: #4f46e5;
+  color: #fff;
+  padding: 5px 11px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@keyframes floatIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 5px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}

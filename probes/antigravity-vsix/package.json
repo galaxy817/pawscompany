@@ -1,0 +1,21 @@
+{
+  "name": "pawlink-antigravity-probe",
+  "displayName": "PawLink Antigravity Companion Probe",
+  "description": "Ultra-lightweight zero-UI telemetry probe syncing Google Antigravity coding & AI Agent task events to PawLink Desktop Pet over OS native pipes.",
+  "version": "0.1.0",
+  "publisher": "pawlink",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["Other"],
+  "activationEvents": ["onStartupFinished"],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "pawlink.pingPet",
+        "title": "PawLink: Send Paw Wave to Companion Puppy"
+      }
+    ]
+  }
+}

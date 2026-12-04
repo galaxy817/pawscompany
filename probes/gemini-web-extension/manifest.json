@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "PawLink Gemini Web Companion Bridge",
+  "version": "0.1.0",
+  "description": "Privacy-safe bidirectional bridge between Google Gemini Web (gemini.google.com) and PawLink Desktop Pet.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA2rGDBpNFGd0OuE7bvf4jQcvWrpVQHWWvNRCR9zdbIdYWKCur98nILvpL6gUch0Tqz5lS0JMPuv5yIgU7kOWgxkchZdkO7mqRykPJbivCZPBVS5oPoJONPQZ1t4QGdEIGBOO6OqJfJO3p0dq9MZuEdZUpzpYGEkU0K38xsXuaoV9wNyV+Fs4efy5uxo7hfsVuS7sr9W/IFp6PZq/TBICFE3bbGFMeTkLEO5TssOzE3ZfK9ebkxeq7LRczQYN/sdWpdV8oCvWNZaUc8SqaxFVNArktvKuvLecsUlvkM6Jew1XdIrz6bd/SZPQqbSrB25qLseJ6lRp5AC/h22d66zWYhQIDAQAB",
+  "permissions": [
+    "nativeMessaging",
+    "tabs",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://gemini.google.com/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://gemini.google.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

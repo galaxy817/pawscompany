@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PawLink</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div id="pet-stage">
+      <!-- Floating Status / Message Bubble above the Puppy -->
+      <div id="status-bubble" class="bubble hidden">
+        <span id="bubble-badge" class="badge"></span>
+        <span id="bubble-text"></span>
+      </div>
+
+      <!-- Pixel-Art Canvas (Shiba Inu / White Maltese / Custom Sprite Sheet) -->
+      <canvas id="pet-canvas" width="280" height="300"></canvas>
+
+      <!-- Right-Click / Hover Quick Action Bar (Never steals keyboard focus) -->
+      <div id="quick-menu" class="quick-menu hidden">
+        <button data-action="paw" title="伸爪击掌">🐾 伸爪</button>
+        <button data-action="pat" title="摸摸狗头">🤍 摸头</button>
+        <button data-action="poke" title="戳一戳">👉 戳戳</button>
+        <button data-action="open-input" title="发气泡或向网页版 Gemini 提问">💬 传信/@G</button>
+        <button data-action="open-settings" title="配对与皮肤设置">⚙️</button>
+      </div>
+
+      <!-- Mini Floating Input Bar (Supports Peer Bubble & @Gemini Web Dispatch) -->
+      <div id="mini-input-bar" class="mini-input hidden">
+        <div class="input-mode-row">
+          <button id="mode-peer" class="mode-pill active" type="button">💌 传信伙伴</button>
+          <button id="mode-gemini" class="mode-pill" type="button">✨ @Gemini 网页</button>
+          <div class="sticker-row">
+            <span class="sticker-btn" data-sticker="❤️">❤️</span>
+            <span class="sticker-btn" data-sticker="☕">☕</span>
+            <span class="sticker-btn" data-sticker="🎉">🎉</span>
+          </div>
+        </div>
+        <div class="input-entry-row">
+          <input
+            id="mini-text-input"
+            type="text"
+            maxlength="120"
+            placeholder="写句悄悄话，或输入 @g 发给网页版 Gemini…"
+            autocomplete="off"
+          />
+          <button id="mini-send-btn" type="button">发送</button>
+        </div>
+      </div>
+
+      <!-- Compact Pairing, Skin & WSS:443 Relay Settings Panel -->
+      <div id="settings-panel" class="settings-panel hidden">
+        <div class="settings-header">
+          <span>🐾 PawLink 配对与设置</span>
+          <button id="settings-close" type="button">✕</button>
+        </div>
+        <label>
+          <span>双人 6 位房间暗号</span>
+          <input id="cfg-room" type="text" placeholder="如 paw-8f3k9a" />
+        </label>
+        <label>
+          <span>我的昵称与小狗皮肤</span>
+          <div class="inline-row">
+            <input id="cfg-nick" type="text" placeholder="昵称" />
+            <select id="cfg-skin">
+              <option value="shiba">🐕 柴犬</option>
+              <option value="maltese">🐩 白修勾</option>
+              <option value="custom">🖼️ 自定义帧</option>
+            </select>
+          </div>
+        </label>
+        <label class="file-upload-row">
+          <span>自定义横向序列帧 PNG（可选）：</span>
+          <input id="cfg-sprite-file" type="file" accept="image/png,image/gif,image/webp" />
+        </label>
+        <label>
+          <span>WSS:443 中继模式</span>
+          <select id="cfg-relay-mode">
+            <option value="supabase">Supabase Realtime (免服务端)</option>
+            <option value="custom_wss">自定义 WSS:443 端点</option>
+          </select>
+        </label>
+        <div id="supabase-fields">
+          <input id="cfg-sb-url" type="text" placeholder="https://xxxx.supabase.co" />
+          <input id="cfg-sb-key" type="password" placeholder="Supabase Publishable / Anon Key" />
+        </div>
+        <div id="custom-wss-fields" class="hidden">
+          <input id="cfg-wss-url" type="text" placeholder="wss://relay.yourdomain.com/ws" />
+        </div>
+        <label class="checkbox-row">
+          <input id="cfg-privacy" type="checkbox" checked />
+          <span>隐私脱敏（隐藏工程名与 Gemini 对话标题）</span>
+        </label>
+        <div class="settings-actions">
+          <span id="relay-dot" class="relay-dot">● 未配置中继</span>
+          <button id="cfg-save-btn" type="button">保存并重连</button>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
