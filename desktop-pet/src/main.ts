@@ -128,7 +128,6 @@ async function submitMiniInput(stickerOnly?: string): Promise<void> {
     return;
   }
 
-  // Support `@g ` or `@gemini ` prefix shortcut even in peer mode
   const isGeminiPrefix = /^@(g|gemini)\s+/i.test(raw);
   if (!stickerOnly && (inputTargetMode === "gemini" || isGeminiPrefix)) {
     const cleanPrompt = raw.replace(/^@(g|gemini)\s+/i, "").trim();
@@ -180,7 +179,6 @@ document.querySelectorAll<HTMLSpanElement>(".sticker-btn").forEach((el) => {
   });
 });
 
-// Canvas Dragging + Click / Right-Click Handling (Never steals focus on normal clicks!)
 let pointerDownPos: { x: number; y: number; time: number } | null = null;
 
 canvas.addEventListener("mousedown", (e) => {
@@ -251,7 +249,6 @@ quickMenu.addEventListener("click", (e) => {
   }
 });
 
-// Settings Panel Logic
 const cfgRoom = document.getElementById("cfg-room") as HTMLInputElement;
 const cfgNick = document.getElementById("cfg-nick") as HTMLInputElement;
 const cfgSkin = document.getElementById("cfg-skin") as HTMLSelectElement;
@@ -318,7 +315,6 @@ document.getElementById("cfg-save-btn")?.addEventListener("click", async () => {
   showTransientBubble("设置", "gemini", "配置已保存，正在静默同步连接…", 3000);
 });
 
-// Sync Alpha Mask at controlled rate (~4Hz or immediately on UI toggle)
 let lastMaskPushMs = 0;
 function syncAlphaMaskNow(): void {
   const extraRects: DOMRect[] = [];
@@ -332,7 +328,6 @@ function syncAlphaMaskNow(): void {
   void invoke("update_alpha_mask", { mask });
 }
 
-// Adaptive FPS Render Loop (2 FPS when offline sleeping -> 30 FPS during interaction!)
 let lastRenderMs = 0;
 function animationLoop(nowPerf: number): void {
   const snap = fsm.getCurrentState();
@@ -357,8 +352,20 @@ async function bootstrap(): Promise<void> {
       renderer.setCustomSpriteSheet(currentConfig.custom_sprite_data_url);
     }
   } catch {
-    // Fallback for browser preview testing
+    // Fallback for preview testing
   }
+
+  // Cheerful startup wave & welcome bubble so user immediately spots the puppy at bottom-right!
+  fsm.triggerInteraction("paw", 5500);
+  const unconfigured = !currentConfig.supabase_url && !currentConfig.custom_wss_url;
+  showTransientBubble(
+    "🐾 PawLink",
+    "chat",
+    unconfigured
+      ? "汪！我在右下角啦～点我选 ⚙️ 填入配对密钥吧！"
+      : "汪！PawLink 已启动，正在静默连线伙伴…",
+    6500
+  );
 
   await listen<AppConfig>("config-updated", (ev) => {
     currentConfig = ev.payload;
@@ -385,7 +392,6 @@ async function bootstrap(): Promise<void> {
     }
   });
 
-  // Local AI completion reminder: even when chatting with Gemini Web in background, local puppy celebrates!
   await listen<WorkStateSnapshot>("local-work-state", (ev) => {
     if (ev.payload.activity === "ai_done") {
       fsm.triggerInteraction("celebrate", 4000);
@@ -399,7 +405,6 @@ async function bootstrap(): Promise<void> {
     }
   });
 
-  // Incoming remote peer WSS:443 packets
   await listen<WssEnvelope>("peer-envelope", (ev) => {
     const env = ev.payload;
     fsm.markPeerSeen();
@@ -424,6 +429,8 @@ async function bootstrap(): Promise<void> {
     }
   });
 
+  // Render first frame immediately before syncing hitmask so initial silhouette is exact
+  renderer.renderFrame(currentConfig.skin, "TwoWayAction", "paw", Date.now());
   syncAlphaMaskNow();
   requestAnimationFrame(animationLoop);
 }

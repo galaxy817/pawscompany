@@ -17,7 +17,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
-use tauri::tray::TrayIconBuilder;
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tokio::sync::{broadcast, mpsc, Notify, RwLock};
 use tokio::time::{sleep, Duration};
@@ -70,7 +70,6 @@ async fn save_config(
     Ok(())
 }
 
-/// Receives 2048-byte packed 128x128 1-bit opacity mask from Canvas whenever sprite frame changes
 #[tauri::command]
 async fn update_alpha_mask(
     mask: Vec<u8>,
@@ -82,7 +81,6 @@ async fn update_alpha_mask(
     Ok(())
 }
 
-/// Toggles non-focus-stealing vs keyboard-focusable mode when opening/closing the mini input box
 #[tauri::command]
 async fn set_input_focus_mode(
     interactive: bool,
@@ -129,8 +127,6 @@ async fn send_chat_bubble(
         .map_err(|e| e.to_string())
 }
 
-/// Bidirectional feature: sends an `@Gemini` prompt from the puppy's mini input box directly
-/// into the user's open `https://gemini.google.com` browser tab via the MV3 extension bridge!
 #[tauri::command]
 async fn dispatch_gemini_prompt(
     prompt: String,
@@ -152,10 +148,9 @@ pub fn run_tauri_app() {
     let config = Arc::new(RwLock::new(initial_cfg));
     let config_changed = Arc::new(Notify::new());
 
-    // Default mask: center region clickable until frontend pushes exact sprite silhouette
     let mut initial_mask = vec![0u8; (ALPHA_MASK_SIZE * ALPHA_MASK_SIZE) / 8];
-    for y in 40..118 {
-        for x in 32..96 {
+    for y in 24..122 {
+        for x in 24..104 {
             let idx = y * ALPHA_MASK_SIZE + x;
             initial_mask[idx / 8] |= 1 << (idx % 8);
         }
@@ -197,7 +192,6 @@ pub fn run_tauri_app() {
                 ensure_native_messaging_manifests(&exe_path, None);
             }
 
-            // Build system tray menu for zero-clutter control
             let handle = app.handle().clone();
             let item_skin = MenuItem::with_id(&handle, "toggle_skin", "切换皮肤（柴犬 / 白修勾）", true, None::<&str>)?;
             let item_privacy = MenuItem::with_id(&handle, "toggle_privacy", "切换标题隐私脱敏开关", true, None::<&str>)?;
@@ -215,11 +209,25 @@ pub fn run_tauri_app() {
             let cfg_notify_tray = config_changed.clone();
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&tray_menu)
-                .tooltip("PawLink 双人桌面小狗");
+                .tooltip("PawLink 双人桌面小狗（左键打开设置，右键更多菜单）");
             if let Some(icon) = app.default_window_icon().cloned() {
                 tray_builder = tray_builder.icon(icon);
             }
             let _tray = tray_builder
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        let app_h = tray.app_handle();
+                        if let Some(w) = app_h.get_webview_window("main") {
+                            let _ = w.show();
+                        }
+                        let _ = app_h.emit("open-settings-panel", ());
+                    }
+                })
                 .on_menu_event(move |app_handle, event| {
                     let id = event.id().as_ref();
                     match id {
@@ -256,6 +264,7 @@ pub fn run_tauri_app() {
                         }
                         "reset_pos" => {
                             if let Some(w) = app_handle.get_webview_window("main") {
+                                let _ = w.show();
                                 position_bottom_right(&w);
                             }
                         }
@@ -268,11 +277,11 @@ pub fn run_tauri_app() {
                 .build(app)?;
 
             if let Some(main_win) = app.get_webview_window("main") {
+                let _ = main_win.show();
                 position_bottom_right(&main_win);
                 apply_non_activating_window_style(&main_win, false);
                 let _ = main_win.set_ignore_cursor_events(true);
 
-                // Spawn 30ms pixel-level click-through polling loop
                 let win_clone = main_win.clone();
                 let mask_clone = alpha_bitmask.clone();
                 let inter_clone = interactive_mode.clone();
@@ -301,7 +310,6 @@ pub fn run_tauri_app() {
                                 false
                             }
                         } else {
-                            // Safe fallback on unsupported display server: keep clickable
                             true
                         };
 
@@ -314,7 +322,6 @@ pub fn run_tauri_app() {
                 });
             }
 
-            // Start Local IPC Hub + Multi-Source Detector + WSS:443 Cloud Relay
             let (l3_tx, l3_rx) = mpsc::channel(64);
             let (work_tx, mut work_rx) = mpsc::channel::<WorkStatePayload>(32);
             let latest_snapshot = Arc::new(RwLock::new(WorkStatePayload {
@@ -334,7 +341,6 @@ pub fn run_tauri_app() {
                 run_detector_loop(cfg_det, l3_rx, work_tx, snap_det).await;
             });
 
-            // Forward local work state changes both to local UI (e.g. ai_done celebration!) and remote WSS peer
             let wss_tx_work = outbound_wss_tx.clone();
             let app_work = app.handle().clone();
             tauri::async_runtime::spawn(async move {

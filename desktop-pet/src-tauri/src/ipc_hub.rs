@@ -10,9 +10,6 @@ use tokio::sync::{broadcast, mpsc, RwLock};
 use tokio_tungstenite::tungstenite::Message;
 
 /// Runs inside `pawlink --native-messaging-host` when launched by Chrome/Edge/Brave/Arc.
-/// Reads 4-byte native-endian length-prefixed JSON frames on `stdin` from the MV3 Gemini extension
-/// and forwards them to the running PawLink Tauri process over pure IPv4 loopback `127.0.0.1:47921`
-/// (completely bypassing DNS and TUN Fake-IP hijacking), while relaying outbound `@Gemini` prompts back to `stdout`.
 pub fn run_stdio_native_messaging_proxy() {
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -28,7 +25,6 @@ pub fn run_stdio_native_messaging_proxy() {
 
         let (stdin_tx, mut stdin_rx) = mpsc::channel::<String>(32);
 
-        // Blocking thread reading Chrome's 4-byte native-endian length-prefixed stdin messages
         std::thread::spawn(move || {
             let mut stdin = std::io::stdin().lock();
             loop {
@@ -78,11 +74,7 @@ pub fn run_stdio_native_messaging_proxy() {
     });
 }
 
-/// Starts all local IPC listeners (TUN Fake-IP immune):
-/// 1. OS Native Pipe: Unix Domain Socket `/tmp/pawlink-<uid>.sock` on macOS/Linux,
-///    or Windows Named Pipe `\\.\pipe\pawlink-<username>` on Windows (used by Antigravity `.vsix`).
-/// 2. Pure IPv4 Literal Loopback `127.0.0.1:47921` WebSocket (`/bridge`) & HTTP POST (`/telemetry`)
-///    (used by Native Messaging proxy and MV3 Extension direct fallback).
+/// Starts all local IPC listeners using `tauri::async_runtime::spawn` (safe from main GUI setup thread!).
 pub fn start_local_ipc_hub(
     config: Arc<RwLock<AppConfig>>,
     l3_tx: mpsc::Sender<ProbeSignal>,
@@ -92,26 +84,26 @@ pub fn start_local_ipc_hub(
     let cfg_loop = config.clone();
     let tx_loop = l3_tx.clone();
     let out_tx_clone = outbound_gemini_rx.resubscribe();
-    tokio::spawn(async move {
+    tauri::async_runtime::spawn(async move {
         run_loopback_server(cfg_loop, tx_loop, out_tx_clone).await;
     });
 
-    // 2. macOS / Unix Domain Socket listener (`/tmp/pawlink.sock` & `/tmp/pawlink-<user>.sock`)
+    // 2. macOS / Unix Domain Socket listener (`/tmp/pawlink-<user>.sock`)
     #[cfg(unix)]
     {
         let cfg_uds = config.clone();
         let tx_uds = l3_tx.clone();
-        tokio::spawn(async move {
+        tauri::async_runtime::spawn(async move {
             run_unix_socket_server(cfg_uds, tx_uds).await;
         });
     }
 
-    // 3. Windows Named Pipe listener (`\\.\pipe\pawlink-ipc`)
+    // 3. Windows Named Pipe listener (`\\.\pipe\pawlink-<user>`)
     #[cfg(windows)]
     {
         let cfg_pipe = config;
         let tx_pipe = l3_tx;
-        tokio::spawn(async move {
+        tauri::async_runtime::spawn(async move {
             run_windows_named_pipe_server(cfg_pipe, tx_pipe).await;
         });
     }
@@ -175,7 +167,7 @@ async fn run_loopback_server(
         let tx = l3_tx.clone();
         let mut out_rx = outbound_gemini_rx.resubscribe();
 
-        tokio::spawn(async move {
+        tauri::async_runtime::spawn(async move {
             let mut peek_buf = [0u8; 256];
             let Ok(n) = stream.peek(&mut peek_buf).await else {
                 return;
@@ -206,7 +198,6 @@ async fn run_loopback_server(
                     }
                 }
             } else {
-                // Simple HTTP POST /telemetry fallback (CORS enabled for extension service worker)
                 let mut stream = stream;
                 let mut req_buf = vec![0u8; 8192];
                 if let Ok(read_n) = stream.read(&mut req_buf).await {
@@ -246,7 +237,7 @@ async fn run_unix_socket_server(
         };
         let cfg = config.clone();
         let tx = l3_tx.clone();
-        tokio::spawn(async move {
+        tauri::async_runtime::spawn(async move {
             let mut lines = BufReader::new(stream).lines();
             while let Ok(Some(line)) = lines.next_line().await {
                 let _ = ingest_frame_str(&line, &cfg, &tx).await;
@@ -283,7 +274,7 @@ async fn run_windows_named_pipe_server(
 
         let cfg = config.clone();
         let tx = l3_tx.clone();
-        tokio::spawn(async move {
+        tauri::async_runtime::spawn(async move {
             let mut lines = BufReader::new(connected_client).lines();
             while let Ok(Some(line)) = lines.next_line().await {
                 let _ = ingest_frame_str(&line, &cfg, &tx).await;
