@@ -37,7 +37,7 @@ jobs:
 
   build-macos-universal:
     name: Build macOS Universal (.dmg & .app for Apple Silicon + Intel)
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
 
@@ -45,8 +45,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
-          cache-dependency-path: desktop-pet/package-lock.json
 
       - name: Install Rust Stable (aarch64 + x86_64 Apple Darwin)
         uses: dtolnay/rust-toolchain@stable
@@ -74,8 +72,8 @@ jobs:
           APP_PATH="desktop-pet/src-tauri/target/universal-apple-darwin/release/bundle/macos/PawLink.app"
           codesign --force --deep --sign - "$APP_PATH"
           cp desktop-pet/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg macos-dist/PawLink-macOS-Universal.dmg
-          cp scripts/macos-allow-unsigned.command macos-dist/
-          chmod +x macos-dist/macos-allow-unsigned.command
+          cp scripts/macos-allow-unsigned.command macos-dist/ || true
+          chmod +x macos-dist/macos-allow-unsigned.command || true
 
       - name: Upload macOS Universal DMG
         uses: actions/upload-artifact@v4
